@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRC-42 · Base42 Glyph Dictionary v2.0</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <nav class="side-nav" id="sideNav"></nav>
+  <div class="main-wrap">
+    <header>
+      <h1>CRC-42 · Base42 Glyph Dictionary</h1>
+      <span>v2.0 · Dict42 · Built with Google AI</span>
+    </header>
+
+    <section class="box">
+      <div class="lbl">
+        <span>Dynamic Script Fetcher (ISO Code: ja, ta, ru, el, ko, hi, ar)</span>
+        <span id="dictStatus">Active: Latin (42/42)</span>
+      </div>
+      <div class="btn-row" style="align-items:center;">
+        <input type="text" id="langInp" value="ta" maxlength="6" style="max-width:74px;" placeholder="ISO">
+        <button id="fetchWikiBtn">Fetch Wiki 26 Glyphs</button>
+        <button id="resetLatinBtn">Reset Latin (A–Z)</button>
+        <button id="copyDictBtn">Copy 42-Dict</button>
+      </div>
+      <div style="margin-top:8px;">
+        <label class="lbl">26-Glyph Script Core (Slots 10–35 · Editable)</label>
+        <input type="text" id="glyphCore" value="ABCDEFGHIJKLMNOPQRSTUVWXYZ">
+      </div>
+    </section>
+
+    <section class="box">
+      <div class="lbl"><span>42-Symbol Uniform Map (0–9 Digits · 10–35 Script · 36–41 Symbols)</span><span id="slotCount">42 slots</span></div>
+      <div id="slotGrid" class="reg-lanes" style="display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;"></div>
+    </section>
+
+    <section class="box">
+      <div class="lbl"><span>Live Dictionary Encoding Preview</span><span id="testCrc">CRC-42: —</span></div>
+      <input type="text" id="testInp" value="Zeushan Leashan &amp; Raiden · iCrave™ Int.">
+      <textarea id="testOut" readonly style="height:68px; color:#84cc16; font-size:11.5px; margin-top:6px;"></textarea>
+    </section>
+  </div>
+</div>
+
+<script src="nav.js"></script>
+<script src="core.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const { M42, strip0, crc42 } = window.Lib42;
+
+const DIGITS = "0123456789";
+const SYMBOLS = "+-*/=@";
+const DEFAULT_LATIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+function getActiveDict() {
+  const raw = Array.from($("glyphCore").value.trim());
+  const unique = Array.from(new Set(raw));
+  while (unique.length < 26) unique.push(DEFAULT_LATIN.charAt(unique.length));
+  return DIGITS + unique.slice(0, 26).join("") + SYMBOLS;
+}
+
+function encodeWithCustomDict(bytes, dict42, tag) {
+  let out = `data:text/plain;b42,${tag},L${bytes.length},`;
+  for (let i = 0; i < bytes.length; i += 5) {
+    let ch = ((bytes.slice(i, i + 5).reduce((a, b) => (a << 8n) | BigInt(b), 0n) << 2n) | BigInt(i & 3)) & M42;
+    let n = ch;
+    const chars = Array.from({ length: 7 }, () => {
+      const r = Number(n % 42n);
+      n /= 42n;
+      return dict42.charAt(r);
+    }).reverse().join("");
+    out += chars + SYMBOLS.charAt((Number(ch) + i) % 6);
+  }
+  return out;
+}
+
+function renderDict() {
+  const dict42 = getActiveDict();
+  localStorage.setItem("b42_custom_dict", dict42);
+
+  const grid = $("slotGrid");
+  grid.innerHTML = "";
+  Array.from(dict42).forEach((ch, idx) => {
+    const el = document.createElement("div");
+    el.className = "lane";
+    el.innerHTML = `${String(idx).padStart(2, "0")}:<b>${ch}</b>`;
+    grid.appendChild(el);
+  });
+
+  const lang = ($("langInp").value.trim() || "en").toUpperCase();
+  const payload = new TextEncoder().encode($("testInp").value);
+  const sig = crc42(payload);
+  $("testCrc").textContent = `CRC-42: ${strip0(sig.toString(16).toUpperCase())}`;
+  $("testOut").value = encodeWithCustomDict(payload, dict42, `DICT-${lang}`);
+}
+
+$("fetchWikiBtn").onclick = async () => {
+  const lang = $("langInp").value.trim().toLowerCase() || "en";
+  if (lang === "en") {
+    $("glyphCore").value = DEFAULT_LATIN;
+    $("dictStatus").textContent = "Active: Latin EN (42/42)";
+    renderDict();
+    return;
+  }
+  $("dictStatus").textContent = `Fetching ${lang}.wikipedia.org...`;
+  try {
+    const res = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/random/summary`);
+    const json = await res.json();
+    const text = (json.extract || "") + (json.title || "");
+    const letters = Array.from(new Set(Array.from(text).filter(ch => ch.trim() && ch.codePointAt(0) > 127 && ch.toLowerCase() !== ch.toUpperCase() || (ch.codePointAt(0) >= 0x0900 && ch.codePointAt(0) <= 0x109F) || (ch.codePointAt(0) >= 0x3040 && ch.codePointAt(0) <= 0x9FFF))));
+    if (letters.length >= 26) {
+      $("glyphCore").value = letters.slice(0, 26).join("");
+      $("dictStatus").textContent = `Loaded: ${lang.toUpperCase()} (${letters.slice(0, 4).join("")}...)`;
+    } else {
+      $("dictStatus").textContent = `Partial (${letters.length}/26) — try another page`;
+      if (letters.length > 0) $("glyphCore").value = letters.join("");
+    }
+  } catch {
+    $("dictStatus").textContent = `Error fetching ${lang}`;
+  }
+  renderDict();
+};
+
+$("resetLatinBtn").onclick = () => {
+  $("langInp").value = "en";
+  $("glyphCore").value = DEFAULT_LATIN;
+  $("dictStatus").textContent = "Active: Latin EN (42/42)";
+  renderDict();
+};
+
+$("copyDictBtn").onclick = () => {
+  navigator.clipboard.writeText(getActiveDict());
+  $("dictStatus").textContent = "Copied 42-char dictionary!";
+};
+
+$("glyphCore").oninput = renderDict;
+$("testInp").oninput = renderDict;
+
+renderDict();
+</script>
+</body>
+</html>
