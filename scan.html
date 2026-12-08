@@ -1,1 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRC-42 · Code-Scan Printer Feed &amp; Parser Check</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
 <script src="nav.js"></script>
+<div class="app-shell">
+  <nav class="side-nav" id="sideNav"></nav>
+  <div class="main-wrap">
+    <header>
+      <h1>Code-Scan Printer Feed · Parser &amp; Register Check</h1>
+      <span>v17 · Scan</span>
+    </header>
+
+    <section class="box">
+      <div class="lbl">
+        <span>Code / Register Feed Input (Paste JS, HTML, or Hex Lines)</span>
+        <span>
+          <button id="feedStepBtn" class="mini">Step 1 Line</button>
+          <button id="feedAutoBtn" class="mini">▶ Auto Feed</button>
+          <button id="feedResetBtn" class="mini">Reset</button>
+        </span>
+      </div>
+      <textarea id="codeFeed" rows="6" style="height:110px;">const parseW = s => s.replace(/,/g, "").split("+").map(Number);
+const REG_BLOCKS = [
+  { id: "R1A", prefix: "13", widths: parseW("5+5+2+1") },
+  { id: "R2C", prefix: "// 52", widths: parseW("5+5+2") }
+];</textarea>
+      <div id="scanStatus" class="lbl" style="margin-top:6px;">Line 0/0 · Parser: Ready</div>
+    </section>
+
+    <section class="box accent">
+      <div class="lbl"><span>Tractor-Feed Printer Output (Line CRC-42 · Bracket Parity · Status)</span></div>
+      <pre id="printerPaper" class="mono small scroll" style="max-height:220px; margin:4px 0 0;"></pre>
+    </section>
+  </div>
+</div>
+
+<script src="nav.js"></script>
+<script src="core.js"></script>
+<script>
+let scanIdx = 0, scanTimer = null, rollingCrc = 0x3FFFFFFFFFFn;
+
+function checkLineSyntax(line) {
+  let b1 = 0, b2 = 0, b3 = 0;
+  for (const ch of line) {
+    if (ch === "(") b1++; else if (ch === ")") b1--;
+    if (ch === "{") b2++; else if (ch === "}") b2--;
+    if (ch === "[") b3++; else if (ch === "]") b3--;
+  }
+  const issues = [];
+  if (b1 !== 0) issues.push("()");
+  if (b2 !== 0) issues.push("{}");
+  if (b3 !== 0) issues.push("[]");
+  if (/widths:\s*,/.test(line)) issues.push("EMPTY_VAL");
+  return issues.length ? `WARN[${issues.join(",")}]` : "OK";
+}
+
+function stepPrinterFeed() {
+  const lines = $("codeFeed").value.split("\n");
+  if (scanIdx >= lines.length) { clearInterval(scanTimer); scanTimer = null; $("feedAutoBtn").textContent = "▶ Auto Feed"; return; }
+  const line = lines.at(scanIdx);
+  const bytes = new TextEncoder().encode(line);
+  rollingCrc = crc42(bytes, rollingCrc);
+  const status = checkLineSyntax(line);
+  const row = `L${String(scanIdx + 1).padStart(3, "0")} | ${strip0(rollingCrc.toString(16).toUpperCase()).padStart(11, "0")} | ${status.padEnd(10)} | ${line}`;
+  $("printerPaper").textContent += row + "\n";
+  $("printerPaper").scrollTop = $("printerPaper").scrollHeight;
+  scanIdx++;
+  $("scanStatus").textContent = `Line ${scanIdx}/${lines.length} · Cumulative CRC-42: ${strip0(rollingCrc.toString(16).toUpperCase())}`;
+}
+
+$("feedStepBtn").onclick = stepPrinterFeed;
+$("feedAutoBtn").onclick = e => {
+  if (scanTimer) { clearInterval(scanTimer); scanTimer = null; e.target.textContent = "▶ Auto Feed"; }
+  else { e.target.textContent = "⏸ Pause"; scanTimer = setInterval(stepPrinterFeed, 180); }
+};
+$("feedResetBtn").onclick = () => {
+  clearInterval(scanTimer); scanTimer = null; scanIdx = 0; rollingCrc = 0x3FFFFFFFFFFn;
+  $("printerPaper").textContent = ""; $("feedAutoBtn").textContent = "▶ Auto Feed";
+  $("scanStatus").textContent = "Line 0/0 · Parser: Reset";
+};
+</script>
+</body>
+</html>
