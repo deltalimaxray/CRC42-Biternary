@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRC-42 · Queen Biternary Studio v2.0</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <nav class="side-nav" id="sideNav"></nav>
+  <div class="main-wrap">
+    <header>
+      <h1>CRC-42 · Queen Biternary Studio</h1>
+      <span id="verTag">v2.0 · Lib42</span>
+    </header>
+
+    <main class="grid">
+      <section class="panel">
+        <label class="lbl">In-Line Payload Feed (Noise-Isolated)</label>
+        <input type="text" id="inp" value="Zeushan Leashan &amp; Raiden · Queen Biternary v2.0">
+
+        <div class="box">
+          <div class="lbl"><span>Search (Returns Pure CRC-42 Alone)</span><span id="searchMode">Idle</span></div>
+          <input type="text" id="searchInp" placeholder="Search string to isolate pure CRC-42...">
+          <div id="searchOut" class="mono highlight"></div>
+        </div>
+
+        <div class="box">
+          <div class="lbl"><span>Tune Offset: <b id="offVal">0</b>/41b · (<b id="cx">0</b>,<b id="cy">0</b>)</span><span>Direction &amp; Modes</span></div>
+          <input type="range" id="off" min="0" max="41" value="0">
+          <div class="btn-row">
+            <button id="dirBtn">Dir: R→L (LSB)</button>
+            <button id="foldBtn">Fold: 1-Bit (Carry)</button>
+            <button id="tbBtn">Tern→Bin: 0/1</button>
+            <button id="regSyncBtn">Reg→Feed: Off</button>
+          </div>
+        </div>
+
+        <div class="box">
+          <div class="lbl">
+            <span>Biternary Flush Register (13 / 26 / 38|[39|4]0 // 52 /// 64)</span>
+            <button id="flushBtn" class="mini">Flush (0)</button>
+          </div>
+          <div id="regGrid" class="reg-grid"></div>
+        </div>
+      </section>
+
+      <section class="panel side">
+        <div class="lbl">26×26 Crosshair Matrix</div>
+        <canvas id="cv" width="208" height="208"></canvas>
+        <div id="cellInfo" class="lbl">Tune 0/41 · (0,0)</div>
+
+        <div class="box matrix-prop">
+          <div class="lbl">STAMP (Hex11 : Dec12 : Fold1)</div>
+          <div id="stampOut" class="mono"></div>
+        </div>
+
+        <div class="box matrix-prop">
+          <div class="lbl">ANCHR · 26-Trit · Octal · Tern→Bin</div>
+          <div id="anchrOut" class="mono"></div>
+        </div>
+      </section>
+    </main>
+
+    <pre id="sq" class="box mono small"></pre>
+  </div>
+</div>
+
+<script src="nav.js"></script>
+<script src="core.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
