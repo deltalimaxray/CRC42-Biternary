@@ -130,7 +130,7 @@ function run(fromCv = false) {
 }
 
 // 6. Event Listeners
-if ($("navToggle")) $("navToggle").onclick = () => $("sideNav").classList.toggle("open");)
+if ($("navToggle")) $("navToggle").onclick = () => $("sideNav").classList.toggle("open");
 $("cv").onpointerdown = $("cv").onpointermove = e => { if (e.buttons || e.type === "pointerdown") { const r = $("cv").getBoundingClientRect(); CX = Math.min(25, Math.max(0, Math.floor((e.clientX - r.left) / 8))); CY = Math.min(25, Math.max(0, Math.floor((e.clientY - r.top) / 8))); run(true); } };
 $("off").oninput = () => run(false);
 $("cmp").oninput = () => { QUAL = +$("cmp").value; compressMedia(); };
