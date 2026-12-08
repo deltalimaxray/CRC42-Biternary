@@ -3,13 +3,15 @@ const IMG_DICT = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", SYM = "+-*/=@";
 let LTR = false, FOLD = 0, BIN_MODE = 0, CX = 0, CY = 0, OFF = 0, QUAL = 75, RP = 0n, p = 0x05A29133105n;
 for (let i = 0; i < 42; i++) { RP = (RP << 1n) | (p & 1n); p >>= 1n; }
 
-const parseW = s => s.split("+").map(Number);
+const parseW = s => s.replace(/,/g, "").split("+").map(t => t.trim()).filter(Boolean).flatMap(t => {
+  const m = t.match(/^(\d+)\s*[x×]\s*(\d+)$/i);
+  return m ? Array(+m.at(1)).fill(+m.at(2)) : Array.of(+t);});
 const REG_BLOCKS = [
-  { id: "R1A", prefix: "13", widths: parseW("5+5+2+1"), under: false },
-  { id: "R1B", prefix: "26", widths: parseW("5+5+2+1"), under: false },
-  { id: "R1C", prefix: "38|[39|4]0", widths: parseW("5+5+2+1+1"), under: false },
-  { id: "R2C", prefix: "52", widths: parseW("5+5+2"), under: true },
-  { id: "R3C", prefix: "64", widths: parseW("5+5+2"), under: true }
+  { id: "R1A", prefix: "13", widths: parseW("2×5+2+1"), under: false },
+  { id: "R1B", prefix: "26", widths: parseW("2×5+2+1"), under: false },
+  { id: "R1C", prefix: "38|[39|4]0", widths: parseW("2×5+2+2"), under: false },
+  { id: "R2C", prefix: "52", widths: parseW("2×5+2"), under: true },
+  { id: "R3C", prefix: "64", widths: parseW("2×5+2"), under: true }
 ];
 let reg64Val = 0n, data = new TextEncoder().encode($("inp").value), rawSz = 0, bmp = null, sqBytes = new Uint8Array();
 let mediaMime = "image/webp", audioCtx = null, loopNode = null, isLooping = false, userSample = null, lastPcm = new Uint8Array(256);
