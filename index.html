@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRC-42 · Biternary Magnetic Resonance Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>CRC-42 · Biternary Magnetic Resonance Studio</h1>
+    <span id="verTag">v16 · Modular</span>
+  </header>
+
+  <main class="grid">
+    <section class="panel">
+      <label class="lbl">Payload Input (Text / Live Magnetic Resonance Feed)</label>
+      <textarea id="inp">Insert text here...</textarea>
+
+      <div class="box">
+        <div class="lbl"><span>Search (Returns Pure CRC-42 Alone)</span><span id="searchMode">Idle</span></div>
+        <input type="text" id="searchInp" placeholder="Search string to isolate pure CRC-42...">
+        <div id="searchOut" class="mono highlight"></div>
+      </div>
+
+      <div class="box">
+        <div class="lbl"><span>Tune Offset: <b id="offVal">0</b>/41b · (<b id="cx">0</b>,<b id="cy">0</b>)</span><span>WebP Opt: <b id="cmpVal">75</b>%</span></div>
+        <input type="range" id="off" min="0" max="41" value="0">
+        <input type="range" id="cmp" min="5" max="100" value="75">
+        <div class="btn-row">
+          <button id="dirBtn">Dir: R→L (LSB)</button>
+          <button id="foldBtn">Fold: 1-Bit (Carry)</button>
+          <button id="binTernBtn">Bin→Tern: 0/1</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <input type="file" id="file" accept="image/*,audio/*,*/*">
+        <button id="loopBtn">⟳ Loop: Off</button>
+        <button id="dlWav">WAV</button>
+        <button id="dlPng">PNG</button>
+        <button id="dlTxt">TXT</button>
+      </div>
+
+      <div class="box">
+        <div class="lbl">STAMP (Pure CRC-42 · Laced Hex11 : Dec12 : Fold1)</div>
+        <div id="stampOut" class="mono"></div>
+      </div>
+
+      <div class="box">
+        <div class="lbl">ANCHR · 26-Trit · Octal · Binary-as-Ternary (LSB/MSB)</div>
+        <div id="anchrOut" class="mono"></div>
+      </div>
+    </section>
+
+    <section class="panel side">
+      <div class="lbl">26×26 Tuned Crosshair Matrix</div>
+      <canvas id="cv" width="208" height="208"></canvas>
+      <div id="cellInfo" class="lbl">Tune 0/41 · (0,0)</div>
+    </section>
+  </main>
+
+  <section class="box">
+    <div class="lbl">
+      <span>Biternary Flush Register (Row 1: 13 / 13 / 14 · Row 2: // 12 · Row 3: /// 12)</span>
+      <button id="flushBtn" class="mini">Flush Register (0)</button>
+    </div>
+    <div id="reg64" class="reg-grid"></div>
+    <div class="lbl" style="margin-top:6px"><span>Magnetic Resonance PCM Line (Upload Audio Loop or Synth)</span><span id="pcmInfo">8kHz 8-Bit PCM</span></div>
+    <canvas id="pcmCv" width="760" height="40"></canvas>
+  </section>
+
+  <pre id="sq" class="box mono small"></pre>
+
+  <section class="box accent">
+    <div class="lbl">
+      <span>Base42 Compressed Image / Audio URI (Expandable · 0-9 A-Z +-*/=@)</span>
+      <span id="ratio">0B → 0B</span>
+    </div>
+    <div id="imgCrc" class="mono small highlight" style="margin-bottom:4px;"></div>
+    <textarea id="imgB42" rows="5" style="height:110px; color:#34d399; font-size:11px; resize:vertical;" placeholder="Browse an image or audio file to populate Base42 URI..."></textarea>
+  </section>
+
+  <script src="core.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
