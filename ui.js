@@ -5,6 +5,39 @@ const PKT_FIELDS = [
   { name: "DATA", bytes: 2048 }, { name: "EDC", bytes: 4 }, { name: "ZERO", bytes: 8 }, { name: "ECC", bytes: 276 }
 ];
 
+function renderPacket2352(activeBytes = 0) {
+  const box = $("pkt2352");
+  if (!box) return;
+  box.innerHTML = "";
+  const sectors = Math.max(1, Math.ceil((activeBytes || 2048) / 2048));
+  PKT_FIELDS.forEach(f => {
+    const el = document.createElement("div");
+    el.className = "lane";
+    el.innerHTML = `${f.name}:<b>${f.bytes}B</b>`;
+    box.appendChild(el);
+  });
+  const totalSec = DISC_MINS * 60 * 75;
+  const capMB = ((totalSec * 2352) / 1048576).toFixed(1);
+  const userMB = ((totalSec * 2048) / 1048576).toFixed(1);
+  const atracMin = ATRAC_ON ? DISC_MINS * 5 : DISC_MINS;
+  $("discStats").textContent = `${DISC_MINS}m Disc = ${totalSec.toLocaleString()} sectors · Raw: ${capMB}MB (User: ${userMB}MB) · Used: ${sectors} pkt${ATRAC_ON ? ` · ATRAC 5:1 (~${atracMin}m)` : ""}`;
+}
+
+function applyAtracSubband(buf) {
+  // MiniDisc-style 3-band sub-band energy masking (Low + Mid + High)
+  const out = new Uint8Array(buf.length);
+  for (let i = 0; i < buf.length; i++) {
+    const prev = i > 0 ? buf.at(i - 1) : 128;
+    const cur = buf.at(i);
+    const low = (prev + cur) >> 1;
+    const high = cur - low;
+    const threshold = (100 - QUAL) >> 2;
+    const qHigh = Math.abs(high) < threshold ? 0 : (high & ~3);
+    out.set(Array.of(Math.min(255, Math.max(0, low + qHigh))), i);
+  }
+  return out;
+}
+
 // 1. Mix uploaded audio (or synth carrier) with live text, register & anchor
 function buildPcmBuffer(anchorVal) {
   const len = userSample ? userSample.length : 256;
@@ -82,15 +115,14 @@ async function compressMedia() {
     const stride = DISC_CBR ? 1 : Math.max(1, Math.round((105 - QUAL) / 14));
     const qShift = DISC_CBR ? 0 : Math.max(0, Math.floor((100 - QUAL) / 18));
     const outLen = Math.max(64, Math.floor(userSample.length / stride));
-    const vbrBuf = new Uint8Array(outLen);
-    if (ATRAC_ON) vbrBuf = applyAtracSubband(vbrBuf);
+    let vbrBuf = new Uint8Array(outLen);
     for (let i = 0; i < outLen; i++) {
+      if (ATRAC_ON) vbrBuf = applyAtracSubband(vbrBuf);
       const s = userSample.at(i * stride);
       vbrBuf.set(Array.of(((s >> qShift) << qShift) & 0xFF), i);
     }
     sqBytes = vbrBuf; mediaMime = "audio/pcm-vbr";
     renderStream(); 
-    renderPacket2352(payload.length);
     run(false);
     return;
   }
@@ -161,7 +193,7 @@ $("file").onchange = async e => {
     bmp = null; compressMedia(); triggerResonance(isLooping);
   } else { userSample = null; bmp = await createImageBitmap(f); compressMedia(); if (!isLooping) triggerResonance(false); }
 };
-$("dlWav").onclick = () => { const len = lastPcm.length, wav = new Uint8Array(44 + len), v = new DataView(wav.buffer), wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }; wStr(0, "RIFF"); v.setUint32(4, 36 + len, true); v.setUint32(8, 0x20746d66, false); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); wStr(36, "data"); v.setUint32(40, len, true); wav.set(lastPcm, 44); Object.assign(document.createElement("a"), { download: magnetic_res_t${OFF}.wav, href: URL.createObjectURL(new Blob(Array.of(wav), { type: "audio/wav" })) }).click(); };
+$("dlWav").onclick = () => { const len = lastPcm.length, wav = new Uint8Array(44 + len), v = new DataView(wav.buffer), wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }; wStr(0, "RIFF"); v.setUint32(4, 36 + len, true); v.setUint32(8, 0x20746d66, false); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); wStr(36, "data"); v.setUint32(40, len, true); wav.set(lastPcm, 44); Object.assign(document.createElement("a"), {download: magnetic_res_t${OFF}.wav, href: URL.createObjectURL(new Blob(Array.of(wav), {type: "audio/wav" })) }).click(); };
 $("dlPng").onclick = () => Object.assign(document.createElement("a"), { download: b42_t${OFF}.png, href: $("cv").toDataURL() }).click();
 $("dlTxt").onclick = () => Object.assign(document.createElement("a"), { download: crc42_t${OFF}.txt, href: URL.createObjectURL(new Blob(Array.of($("sq").textContent + "\n" + $("imgB42").value), { type: "text/plain" })) }).click();
 run(false);
