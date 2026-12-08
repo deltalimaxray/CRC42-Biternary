@@ -24,7 +24,20 @@ header { display: flex; justify-content: space-between; align-items: center; bor
 h1 { font-size: 15px; color: var(--green); margin: 0; }
 .grid { display: flex; gap: 16px; flex-wrap: wrap; }
 .panel { flex: 1; min-width: 310px; }
-.side { flex: 0 0 212px; }
+.side { flex: 0 0 208px; width: 208px; }
+.matrix-prop {
+  width: 208px;
+  padding: 5px 7px;
+  margin-top: 6px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  word-break: break-all;
+}
+.matrix-prop .lbl {
+  font-size: 9px;
+  margin-bottom: 2px;
+}
 textarea, input[type="text"] { width: 100%; background: var(--card); color: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 7px; font: inherit; }
 textarea { height: 56px; resize: vertical; }
 .box { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; margin-top: 8px; word-break: break-all; }
