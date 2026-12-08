@@ -83,12 +83,15 @@ async function compressMedia() {
     const qShift = DISC_CBR ? 0 : Math.max(0, Math.floor((100 - QUAL) / 18));
     const outLen = Math.max(64, Math.floor(userSample.length / stride));
     const vbrBuf = new Uint8Array(outLen);
+    if (ATRAC_ON) vbrBuf = applyAtracSubband(vbrBuf);
     for (let i = 0; i < outLen; i++) {
       const s = userSample.at(i * stride);
       vbrBuf.set(Array.of(((s >> qShift) << qShift) & 0xFF), i);
     }
     sqBytes = vbrBuf; mediaMime = "audio/pcm-vbr";
-    renderStream(); run(false);
+    renderStream(); 
+    renderPacket2352(payload.length);
+    run(false);
     return;
   }
   if (!bmp) return;
