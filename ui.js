@@ -1,4 +1,9 @@
 let DISC_CBR = false; // false = Variable Bit Rate (VBR), true = 2352-byte Disc Sector CBR
+let ATRAC_ON = false, DISC_MINS = 74;
+const PKT_FIELDS = [
+  { name: "SYNC", bytes: 12 }, { name: "HDR", bytes: 3 }, { name: "MODE", bytes: 1 },
+  { name: "DATA", bytes: 2048 }, { name: "EDC", bytes: 4 }, { name: "ZERO", bytes: 8 }, { name: "ECC", bytes: 276 }
+];
 
 // 1. Mix uploaded audio (or synth carrier) with live text, register & anchor
 function buildPcmBuffer(anchorVal) {
@@ -67,6 +72,7 @@ function renderStream() {
   $("ratio").textContent = `${rawSz}B → ${payload.length}B (${tag})`;
   $("imgCrc").textContent = `MEDIA CRC-42 (11): ${strip0(crc42(payload).toString(16).toUpperCase())}`;
   $("imgB42").value = uri;
+  renderPacket2352(payload.length); 
 }
 
 // 4. Live VBR Media Compressor (Compresses Image OR Audio when slider moves)
@@ -128,6 +134,12 @@ $("dirBtn").onclick = e => { LTR = !LTR; e.target.textContent = `Dir: ${LTR ? "L
 $("foldBtn").onclick = e => { FOLD ^= 1; e.target.textContent = `Fold: 1-Bit (${FOLD ? "Parity" : "Carry"})`; run(false); };
 $("binTernBtn").onclick = e => { BIN_MODE = (BIN_MODE + 1) % 3; e.target.textContent = `Bin→Tern: ${"0/1|0/L-M|0/1/2".split("|").at(BIN_MODE)}`; run(false); };
 if ($("modeBtn")) $("modeBtn").onclick = e => { DISC_CBR = !DISC_CBR; e.target.textContent = `Mode: ${DISC_CBR ? "Disc 2352B" : "VBR"}`; compressMedia(); };
+if ($("atracBtn")) $("atracBtn").onclick = e => { ATRAC_ON = !ATRAC_ON; e.target.textContent = `ATRAC: ${ATRAC_ON ? "On (5:1)" : "Off"}`; compressMedia(); };
+if ($("discMinBtn")) $("discMinBtn").onclick = e => {
+  DISC_MINS = DISC_MINS === 74 ? 80 : (DISC_MINS === 80 ? 99 : 74);
+  e.target.textContent = `Disc: ${DISC_MINS}m`;
+  renderPacket2352(sqBytes.length);
+};
 $("loopBtn").onclick = e => { isLooping = !isLooping; e.target.textContent = `⟳ Loop: ${isLooping ? "On" : "Off"}`; if (isLooping) triggerResonance(true); else if (loopNode) { try { loopNode.stop(); } catch {} loopNode = null; } run(false); };
 $("pcmCv").onclick = () => triggerResonance(false);
 $("flushBtn").onclick = () => { reg64Val = 0n; run(false); if (!isLooping) triggerResonance(false); };
