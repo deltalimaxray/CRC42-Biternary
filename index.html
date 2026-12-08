@@ -69,7 +69,19 @@
     <div class="lbl" style="margin-top:6px"><span>Magnetic Resonance PCM Line (Upload Audio Loop or Synth)</span><span id="pcmInfo">8kHz 8-Bit PCM</span></div>
     <canvas id="pcmCv" width="760" height="40"></canvas>
   </section>
-
+  
+      <section class="box">
+    <div class="lbl">
+      <span>2352B Mode-1 Sector Packet (12 · 3 · 1 · 2048 · 4 · 8 · 276)</span>
+      <span>
+        <button id="atracBtn" class="mini">ATRAC: Off</button>
+        <button id="discMinBtn" class="mini">Disc: 74m</button>
+      </span>
+    </div>
+    <div id="pkt2352" class="reg-lanes"></div>
+    <div id="discStats" class="lbl" style="margin-top:5px;"></div>
+  </section>
+  
   <pre id="sq" class="box mono small"></pre>
 
   <section class="box accent">
