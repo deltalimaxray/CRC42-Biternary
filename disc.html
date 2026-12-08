@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRC-42 · CD 2352B &amp; MD ATRAC Studio v2.0</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <nav class="side-nav" id="sideNav"></nav>
+  <div class="main-wrap">
+    <header>
+      <h1>CRC-42 · CD 2352B Sector &amp; MD ATRAC</h1>
+      <span>v2.0 · Disc42 · Built with Google AI</span>
+    </header>
+
+    <section class="box">
+      <div class="lbl">
+        <span>Disc Standard &amp; Capacity Switch</span>
+        <span id="discCapTag">74 Min · 333,000 Sectors</span>
+      </div>
+      <div class="btn-row">
+        <button id="modeSwitchBtn">Mode: CD Mode-1 (2352B)</button>
+        <button id="minSwitchBtn">Length: 74 Min</button>
+        <button id="atracToggleBtn">ATRAC 5:1: Off</button>
+      </div>
+      <div id="discSummary" class="mono small highlight" style="margin-top:6px;"></div>
+    </section>
+
+    <section class="box">
+      <div class="lbl">
+        <span>2352-Byte Mode-1 Packet Structure Map (Click Any Field to Inspect Byte Offset)</span>
+        <span id="pktTotal">Total: 2,352 Bytes</span>
+      </div>
+      <!-- Proportional Visual Packet Map Bar -->
+      <div id="pktVisualBar" style="display:flex; height:26px; border-radius:4px; overflow:hidden; margin:6px 0; border:1px solid var(--hi);"></div>
+      <!-- Interactive Byte Offset Tiles -->
+      <div id="pktTiles" style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;"></div>
+      <div id="pktDetail" class="mono small" style="margin-top:6px; color:#84cc16;">Click a packet block above to inspect its exact byte range (0..2351).</div>
+    </section>
+
+    <section class="box">
+      <div class="lbl">
+        <span>Simple Offset Explorer (Visual Step Learner: Byte <b id="kidStepVal">0</b> / 2351)</span>
+        <span id="kidZoneName">Zone: SYNC (0–11)</span>
+      </div>
+      <input type="range" id="kidOffset" min="0" max="2351" value="0">
+      <div class="btn-row">
+        <button id="stepBackBtn">◀ −1 Byte</button>
+        <button id="stepFwdBtn">+1 Byte ▶</button>
+        <button id="jumpDataBtn">Jump to DATA (Byte 16)</button>
+        <button id="jumpEccBtn">Jump to ECC (Byte 2076)</button>
+      </div>
+      <div id="kidExplain" class="small" style="margin-top:6px; color:var(--hud-text);">
+        Byte <b>0</b> is inside <b>SYNC</b> — the 12-byte wake-up pattern that tells the laser where a sector begins!
+      </div>
+    </section>
+
+    <footer class="box small" style="color:var(--muted); border-left:3px solid var(--orange);">
+      <b>Experimental Notice:</b> Educational study prototype (use at your own risk; no damage is expected in any direction). Mode-1 layout follows Yellow Book 2352-byte framing (12 + 3 + 1 + 2048 + 4 + 8 + 276).
+    </footer>
+  </div>
+</div>
+
+<script src="nav.js"></script>
+<script src="core.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+let DISC_MINS = 74, ATRAC_ON = false, CD_DATA_MODE = true;
+
+// Exact 2352-byte Mode-1 Sector Map with byte ranges and plain-language explanations
+const PACKET_MAP = Array.of(
+  { name: "SYNC", bytes: 12,   start: 0,    end: 11,   color: "#f5820d", flex: 1.2, info: "12-byte sync header (00 FF×10 00) so the optical laser locks onto the start of the sector." },
+  { name: "HDR",  bytes: 3,    start: 12,   end: 14,   color: "#eab308", flex: 0.7, info: "3-byte BCD address stamp: Minute : Second : Frame (75 frames per second)." },
+  { name: "MODE", bytes: 1,    start: 15,   end: 15,   color: "#ec4899", flex: 0.5, info: "1-byte Mode flag (0x01 = Mode-1 computer data with full error correction)." },
+  { name: "DATA", bytes: 2048, start: 16,   end: 2063, color: "#5ca904", flex: 5.5, info: "2,048 bytes of user payload (or 2,352 bytes raw PCM audio in Red Book CD-DA)." },
+  { name: "EDC",  bytes: 4,    start: 2064, end: 2067, color: "#06b6d4", flex: 0.8, info: "4-byte Error Detection Code (32-bit CRC check over bytes 0..2063)." },
+  { name: "ZERO", bytes: 8,    start: 2068, end: 2075, color: "#64748b", flex: 0.9, info: "8 reserved zero bytes separating EDC from Reed-Solomon parity." },
+  { name: "ECC",  bytes: 276,  start: 2076, end: 2351, color: "#8b5cf6", flex: 2.2, info: "276 bytes of Reed-Solomon P & Q parity to repair scratches on the disc." }
+);
+
+function renderPacketMap(activeByte = 0) {
+  const bar = $("pktVisualBar"), tiles = $("pktTiles");
+  bar.innerHTML = ""; tiles.innerHTML = "";
+
+  PACKET_MAP.forEach(seg => {
+    const isHit = activeByte >= seg.start && activeByte <= seg.end;
+    const slice = document.createElement("div");
+    slice.style.cssText = `flex:${seg.flex}; background:${seg.color}; opacity:${isHit ? "1" : "0.65"}; display:flex; align-items:center; justify-content:center; font:bold 10px ui-monospace,monospace; color:#090a0b; cursor:pointer; border-right:1px solid #090a0b;`;
+    slice.textContent = seg.name;
+    slice.onclick = () => selectByte(seg.start);
+    bar.appendChild(slice);
+
+    const tile = document.createElement("div");
+    tile.className = "lane";
+    if (isHit) tile.style.borderColor = "#f5820d";
+    tile.innerHTML = `${seg.name} (<b>${seg.bytes}B</b>) · [${seg.start}..${seg.end}]`;
+    tile.onclick = () => selectByte(seg.start);
+    tiles.appendChild(tile);
+  });
+}
+
+function selectByte(pos) {
+  const b = Math.min(2351, Math.max(0, pos));
+  $("kidOffset").value = b;
+  $("kidStepVal").textContent = b;
+  const seg = PACKET_MAP.find(s => b >= s.start && b <= s.end) || PACKET_MAP.at(0);
+  const localOffset = b - seg.start;
+  $("kidZoneName").textContent = `Zone: ${seg.name} (${seg.start}–${seg.end})`;
+  $("pktDetail").textContent = `[${seg.name}] Bytes ${seg.start}..${seg.end} (${seg.bytes}B) — ${seg.info}`;
+  $("kidExplain").innerHTML = `Byte <b>${b}</b> is step <b>#${localOffset + 1}</b> of <b>${seg.bytes}</b> inside <b>${seg.name}</b>: ${seg.info}`;
+  renderPacketMap(b);
+}
+
+function updateDiscStats() {
+  const sectors = DISC_MINS * 60 * 75;
+  const rawBytes = sectors * 2352;
+  const userBytes = sectors * (CD_DATA_MODE ? 2048 : 2352);
+  const effMins = ATRAC_ON ? DISC_MINS * 5 : DISC_MINS;
+  $("discCapTag").textContent = `${DISC_MINS} Min · ${sectors.toLocaleString()} Sectors`;
+  $("discSummary").textContent = `${CD_DATA_MODE ? "Mode-1 Data (2048B/pkt)" : "Red Book Audio (2352B/pkt)"} · Raw: ${(rawBytes / 1048576).toFixed(1)} MB · Usable: ${(userBytes / 1048576).toFixed(1)} MB${ATRAC_ON ? ` · ATRAC 5:1 = ${effMins} Mins` : ""}`;
+}
+
+$("modeSwitchBtn").onclick = e => { CD_DATA_MODE = !CD_DATA_MODE; e.target.textContent = `Mode: ${CD_DATA_MODE ? "CD Mode-1 (2352B)" : "CD-DA Audio (2352B)"}`; updateDiscStats(); };
+$("minSwitchBtn").onclick = e => { DISC_MINS = DISC_MINS === 74 ? 80 : (DISC_MINS === 80 ? 99 : 74); e.target.textContent = `Length: ${DISC_MINS} Min`; updateDiscStats(); };
+$("atracToggleBtn").onclick = e => { ATRAC_ON = !ATRAC_ON; e.target.textContent = `ATRAC 5:1: ${ATRAC_ON ? "On (292 kbps)" : "Off"}`; updateDiscStats(); };
+
+$("kidOffset").oninput = e => selectByte(+e.target.value);
+$("stepBackBtn").onclick = () => selectByte(+$("kidOffset").value - 1);
+$("stepFwdBtn").onclick = () => selectByte(+$("kidOffset").value + 1);
+$("jumpDataBtn").onclick = () => selectByte(16);
+$("jumpEccBtn").onclick = () => selectByte(2076);
+
+updateDiscStats();
+selectByte(0);
+</script>
+</body>
+</html>
