@@ -7,7 +7,7 @@ const ITCA_RULES = [
   [/\bas\b/gi, "s"],
   [/\b(the|this|that|these|those|there|their|they|them|then)\b/gi, "th"],
   [/\b(to|too)\b/gi, "t"],
-  [/\b(for|from)\b/gi, "f"],
+  [/\b(for|)\b/gi, "f"],
   [/\band\b/gi, "&"]
 ];
 
