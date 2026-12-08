@@ -125,6 +125,12 @@ $("fetchWikiBtn").onclick = async () => {
   } catch {
     $("dictStatus").textContent = `Error fetching ${lang}`;
   }
+  let totalScriptLen = 26;
+
+function updateScriptMath(count) {
+  totalScriptLen = Math.max(1, count);
+  $("scriptMath").textContent = `Len: ${totalScriptLen} · √${totalScriptLen} = ${Math.sqrt(totalScriptLen).toFixed(2)}`;
+}
   renderDict();
 };
 
@@ -132,6 +138,19 @@ $("resetLatinBtn").onclick = () => {
   $("langInp").value = "en";
   $("glyphCore").value = DEFAULT_LATIN;
   $("dictStatus").textContent = "Active: Latin EN (42/42)";
+  $("dlDictBlobBtn").onclick = () => {
+  const payload = JSON.stringify({
+    lang: $("langInp").value.trim().toUpperCase() || "EN",
+    fullLength: totalScriptLen,
+    sqrtLength: +Math.sqrt(totalScriptLen).toFixed(4),
+    dict42: getActiveDict(),
+    note: "Experimental prototype - use at own risk"
+  }, null, 2);
+  Object.assign(document.createElement("a"), {
+    download: `b42_dict_${($("langInp").value.trim() || "en").toLowerCase()}.json`,
+    href: URL.createObjectURL(new Blob(Array.of(payload), { type: "application/json" }))
+  }).click();
+};
   renderDict();
 };
 
