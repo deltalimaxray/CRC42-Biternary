@@ -1,12 +1,14 @@
 // cipher.js — ITCA (IT-EN) Shorthand + AES-GCM + GOST + NIST Module
-const ITCA_RULES = [
+let ITCA_AND = "&"; // Toggle between "&" and "n" (never "y")
+const ITCA_STATIC = [ // RULES now STATIC
   [/\bit['’]?s\b/gi, "i"],
   [/\bit\s+is\b/gi, "i"],
   [/\bis\b/gi, "i"],
   [/\b(the|this|that|these|those|there|their|they|them|then)\b/gi, "th"],
   [/\b(to|too)\b/gi, "t"],
-  [/\b(for|)\b/gi, "f"],
-  [/\band\b/gi, "&"]
+  [/\bfrom\b/gi, "frm"],
+  [/\bfor\b/gi, "f"],
+  [/\band\b/gi, () => ITCA_AND]
 ];
 // 1. ITCA (IT-EN) Machine-Code Lexical Reducer
 // Stateful ITCA: 1st 'as' -> 'a' (introduces object), 2nd 'as' -> 's' (binds state),
