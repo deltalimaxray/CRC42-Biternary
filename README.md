@@ -8,3 +8,7 @@ did you know in Tamil punai kutty means baby cat (kitten)!
 just like word github read backwards, some letters upside down!
 
 that infinity.. (thank you for the picture!) 
+
+—————————————————————————————————————————————————————————
+
+anyone wanna help on broken function's, ..?!
