@@ -5,11 +5,11 @@ for (let i = 0; i < 42; i++) { RP = (RP << 1n) | (p & 1n); p >>= 1n; }
 
 const parseW = s => s.split("+").map(Number);
 const REG_BLOCKS = [
-  { id: "R1A", prefix: "13", widths: parseW("2x5 +2, +1"), under: false },
-  { id: "R1B", prefix: "26", widths: parseW("2x5 +2, +1"), under: false },
-  { id: "R1C", prefix: "38|[39|4]0", widths: parseW("2x5 +2, +2"), under: false },
-  { id: "R2C", prefix: "52", widths: parseW("2x5 +2"), under: true },
-  { id: "R3C", prefix: "64", widths: parseW("2x5 +2"), under: true }
+  { id: "R1A", prefix: "13", widths: parseW("5+5+2+1"), under: false },
+  { id: "R1B", prefix: "26", widths: parseW("5+5+2+1"), under: false },
+  { id: "R1C", prefix: "38|[39|4]0", widths: parseW("5+5+2+1+1"), under: false },
+  { id: "R2C", prefix: "52", widths: parseW("5+5+2"), under: true },
+  { id: "R3C", prefix: "64", widths: parseW("5+5+2"), under: true }
 ];
 let reg64Val = 0n, data = new TextEncoder().encode($("inp").value), rawSz = 0, bmp = null, sqBytes = new Uint8Array();
 let mediaMime = "image/webp", audioCtx = null, loopNode = null, isLooping = false, userSample = null, lastPcm = new Uint8Array(256);
