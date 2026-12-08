@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRC-42 · Image &amp; PCM Audio Media Studio v2.0</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <nav class="side-nav" id="sideNav"></nav>
+  <div class="main-wrap">
+    <header>
+      <h1>CRC-42 · Image WebP &amp; PCM Audio Media Studio</h1>
+      <span>v2.0 · Media42 · Built with Google AI</span>
+    </header>
+
+    <section class="box">
+      <div class="lbl">
+        <span>Media Source &amp; Compression Controls (Quality: <b id="qualVal">75</b>%)</span>
+        <span id="mediaTag">Ready · Synth Carrier</span>
+      </div>
+      <input type="range" id="qualSlider" min="5" max="100" value="75">
+      <div class="btn-row">
+        <input type="file" id="mediaFile" accept="image/*,audio/*">
+        <button id="cbrToggleBtn">Framing: VBR</button>
+        <button id="atracMediaBtn">ATRAC: Off</button>
+        <button id="loopMediaBtn">⟳ Loop: Off</button>
+        <button id="dlMediaWav">Save WAV</button>
+        <button id="dlMediaPng">Save Trit+Img PNG</button>
+      </div>
+    </section>
+
+    <main class="grid">
+      <section class="panel">
+        <div class="box">
+          <div class="lbl"><span>Magnetic Resonance PCM Waveform</span><span id="pcmPeak">8kHz 8-Bit</span></div>
+          <canvas id="pcmCanvas" width="460" height="72" style="width:100%; height:72px; cursor:pointer;"></canvas>
+        </div>
+
+        <div class="box">
+          <div class="lbl"><span>Base42 Media URI (Expandable · 0–9 A–Z +-*/=@)</span><span id="sizeRatio">0B → 0B</span></div>
+          <div id="mediaCrc" class="mono small highlight" style="margin-bottom:4px;">MEDIA CRC-42: —</div>
+          <textarea id="b42MediaOut" rows="5" style="height:105px; color:#84cc16; font-size:11px;" placeholder="Upload an image or audio file to generate Base42 URI..."></textarea>
+        </div>
+      </section>
+
+      <section class="panel side">
+        <div class="lbl">26×26 Tritmap + Image Frame</div>
+        <canvas id="tritImgCv" width="208" height="260" style="width:208px; height:260px;"></canvas>
+        <div class="small" style="color:var(--muted); margin-top:4px;">Top 208×208: CRC-42 Tritmap<br>Bottom 208×52: Media Strip</div>
+      </section>
+    </main>
+
+    <footer class="box small" style="color:var(--muted); border-left:3px solid var(--orange);">
+      <b>Experimental Notice:</b> Educational study prototype (use at your own risk; no damage is expected in any direction). Keeps the 26×26 tritmap and compressed photo/audio luminance strip separated in non-overlapping zones.
+    </footer>
+  </div>
+</div>
+
+<script src="nav.js"></script>
+<script src="core.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const { M42, strip0, crc42, rot42, pinSync, toTrits, encodeBase42 } = window.Lib42;
+
+let QUAL = 75, CBR_2352 = false, ATRAC_ON = false, LOOP_ON = false;
+let rawSize = 0, imgBmp = null, audSamples = null, activeBytes = new Uint8Array(256), activeMime = "audio/pcm-vbr";
+let actx = null, loopSrc = null;
+
+function applyAtrac(buf) {
+  const out = new Uint8Array(buf.length);
+  for (let i = 0; i < buf.length; i++) {
+    const prev = i > 0 ? buf.at(i - 1) : 128, cur = buf.at(i);
+    const low = (prev + cur) >> 1, high = cur - low;
+    const qHigh = Math.abs(high) < ((100 - QUAL) >> 2) ? 0 : (high & ~3);
+    out.set(Array.of(Math.min(255, Math.max(0, low + qHigh))), i);
+  }
+  return out;
+}
+
+function drawCombinedCanvas(sig42) {
+  const cv = $("tritImgCv"), ctx = cv.getContext("2d");
+  ctx.fillStyle = "#121416"; ctx.fillRect(0, 0, 208, 260);
+
+  // Top 208x208: Non-overlapping 26x26 Tritmap
+  let roll = pinSync(sig42, false);
+  const pal = "#18181b|#5ca904|#f5820d".split("|");
+  for (let y = 0; y < 26; y++) {
+    const row = toTrits(roll, false);
+    row.forEach((t, x) => { ctx.fillStyle = pal.at(t); ctx.fillRect(x * 8, y * 8, 8, 8); });
+    roll = pinSync(rot42(crc42(Uint8Array.of(y, Number(roll & 0xFFn)), roll), y % 41), false);
+  }
+
+  // Bottom 208x52: Non-overlapping Photo Preview or Audio Luminance Strip
+  ctx.fillStyle = "#5ca904"; ctx.fillRect(0, 208, 208, 2);
+  if (imgBmp) {
+    ctx.drawImage(imgBmp, 0, 210, 208, 50);
+  } else {
+    for (let x = 0; x < 208; x++) {
+      const v = activeBytes.length ? activeBytes.at(x % activeBytes.length) : ((x * 19) & 0xFF);
+      ctx.fillStyle = `rgb(${Math.min(255, v)}, ${Math.min(255, (v >> 1) + 90)}, 20)`;
+      ctx.fillRect(x, 210, 1, 50);
+    }
+  }
+}
+
+function drawPcmWave(buf) {
+  const cv = $("pcmCanvas"), ctx = cv.getContext("2d"), len = buf.length || 256;
+  const lum = Math.round(buf.reduce((a, b) => a + b, 0) / len);
+  ctx.fillStyle = CBR_2352 ? `rgba(92, 169, 4, ${(lum / 255) * 0.28})` : "#121416";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = LOOP_ON ? "#f5820d" : "#5ca904"; ctx.lineWidth = 1.5; ctx.beginPath();
+  const step = Math.max(1, Math.floor(len / 256));
+  for (let i = 0, x = 0; i < len; i += step, x++) {
+    const px = (x / 256) * cv.width, py = cv.height - (buf.at(i) / 255) * (cv.height - 8) - 4;
+    x === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  $("pcmPeak").textContent = `${CBR_2352 ? `CBR 2352B · Lum:${lum}` : `VBR ${QUAL}%`} · ${len}B`;
+}
+
+function playPcm(loop = false) {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (loopSrc) { try { loopSrc.stop(); } catch {} loopSrc = null; }
+    const buf = activeBytes.length ? activeBytes : Uint8Array.from({ length: 256 }, (_, i) => (i * 29) & 0xFF);
+    const ab = actx.createBuffer(1, buf.length, 8000), ch = ab.getChannelData(0);
+    for (let i = 0; i < buf.length; i++) {
+      ch.set(Array.of(((buf.at(i) - 128) / 128) * (loop ? 1 : Math.sin((i / buf.length) * Math.PI)) * 0.5), i);
+    }
+    const src = actx.createBufferSource(); src.buffer = ab; src.loop = loop; src.connect(actx.destination); src.start();
+    if (loop) loopSrc = src;
+  } catch {}
+}
+
+async function processMedia() {
+  QUAL = +$("qualSlider").value;
+  $("qualVal").textContent = QUAL;
+
+  if (audSamples) {
+    const stride = CBR_2352 ? 1 : Math.max(1, Math.round((105 - QUAL) / 14));
+    const qShift = CBR_2352 ? 0 : Math.max(0, Math.floor((100 - QUAL) / 18));
+    let out = new Uint8Array(Math.max(64, Math.floor(audSamples.length / stride)));
+    for (let i = 0; i < out.length; i++) out.set(Array.of(((audSamples.at(i * stride) >> qShift) << qShift) & 0xFF), i);
+    if (ATRAC_ON) out = applyAtrac(out);
+    activeBytes = out; activeMime = "audio/pcm-vbr";
+  } else if (imgBmp) {
+    const sc = CBR_2352 ? 1 : (QUAL < 40 ? 0.5 : (QUAL < 70 ? 0.75 : 1));
+    const c = Object.assign(document.createElement("canvas"), { width: Math.max(16, Math.round(imgBmp.width * sc)), height: Math.max(16, Math.round(imgBmp.height * sc)) });
+    c.getContext("2d").drawImage(imgBmp, 0, 0, c.width, c.height);
+    activeBytes = new Uint8Array(await (await new Promise(r => c.toBlob(r, "image/webp", QUAL / 100))).arrayBuffer());
+    activeMime = "image/webp";
+  } else {
+    activeBytes = Uint8Array.from({ length: 256 }, (_, i) => ((i * (QUAL + 7)) ^ (ATRAC_ON ? 0x55 : 0)) & 0xFF);
+    activeMime = "audio/pcm-vbr";
+  }
+
+  let framed = activeBytes;
+  if (CBR_2352) {
+    const sectors = Math.max(1, Math.ceil(activeBytes.length / 2352));
+    framed = new Uint8Array(sectors * 2352);
+    framed.set(activeBytes.subarray(0, framed.length));
+  }
+
+  const tag = CBR_2352 ? `CBR2352x${framed.length / 2352}` : `${ATRAC_ON ? "ATRAC-" : ""}VBR${QUAL}`;
+  const sig = crc42(framed);
+  const uri = encodeBase42(framed, activeMime, tag);
+
+  $("sizeRatio").textContent = `${rawSize || activeBytes.length}B → ${framed.length}B (${tag})`;
+  $("mediaCrc").textContent = `MEDIA CRC-42: ${strip0(sig.toString(16).toUpperCase())} (${sig.toString(10)})`;
+  $("b42MediaOut").value = uri;
+
+  drawPcmWave(framed);
+  drawCombinedCanvas(sig);
+  if (LOOP_ON) playPcm(true);
+}
+
+$("qualSlider").oninput = processMedia;
+$("cbrToggleBtn").onclick = e => { CBR_2352 = !CBR_2352; e.target.textContent = `Framing: ${CBR_2352 ? "Disc 2352B" : "VBR"}`; processMedia(); };
+$("atracMediaBtn").onclick = e => { ATRAC_ON = !ATRAC_ON; e.target.textContent = `ATRAC: ${ATRAC_ON ? "On (5:1)" : "Off"}`; processMedia(); };
+$("loopMediaBtn").onclick = e => {
+  LOOP_ON = !LOOP_ON; e.target.textContent = `⟳ Loop: ${LOOP_ON ? "On" : "Off"}`;
+  if (LOOP_ON) playPcm(true); else if (loopSrc) { try { loopSrc.stop(); } catch {} loopSrc = null; }
+  drawPcmWave(activeBytes);
+};
+$("pcmCanvas").onclick = () => playPcm(false);
+
+$("mediaFile").onchange = async e => {
+  const f = e.target.files.item(0); if (!f) return;
+  rawSize = f.size;
+  const buf = await f.arrayBuffer();
+  if (f.type.startsWith("audio/")) {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const dec = await actx.decodeAudioData(buf.slice(0)), ch0 = dec.getChannelData(0);
+    const step = Math.max(1, Math.floor(dec.sampleRate / 8000)), maxSmp = Math.min(16000, Math.floor(ch0.length / step));
+    audSamples = new Uint8Array(maxSmp);
+    for (let i = 0; i < maxSmp; i++) audSamples.set(Array.of(Math.min(255, Math.max(0, Math.round((ch0.at(i * step) + 1) * 127.5)))), i);
+    imgBmp = null; $("mediaTag").textContent = `Audio: ${f.name}`;
+  } else {
+    audSamples = null; imgBmp = await createImageBitmap(f); $("mediaTag").textContent = `Image: ${f.name}`;
+  }
+  processMedia();
+};
+
+$("dlMediaWav").onclick = () => {
+  const len = activeBytes.length, wav = new Uint8Array(44 + len), v = new DataView(wav.buffer);
+  const wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  wStr(0, "RIFF"); v.setUint32(4, 36 + len, true); v.setUint32(8, 0x20746d66, false);
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  wStr(36, "data"); v.setUint32(40, len, true); wav.set(activeBytes, 44);
+Object.assign(document.createElement("a"), { download: media42_q${QUAL}.wav, href: URL.createObjectURL(new Blob(Array.of(wav), { type: "audio/wav" })) }).click();
+};
+$("dlMediaPng").onclick = () => Object.assign(document.createElement("a"), { download: trit_media_q${QUAL}.png, href: $("tritImgCv").toDataURL() }).click();
+processMedia();
+
+  </script>
+</body>
+</html>
