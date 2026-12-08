@@ -1,0 +1,104 @@
+:root {
+  --bg: #ffffff;
+  --hud: #1c1e21;
+  --inset: #121416;
+  --hi: #4a4f55;
+  --lo: #090a0b;
+  --green: #5ca904;
+  --orange: #f5820d;
+  --text: #18181b;
+  --hud-text: #f4f4f5;
+  --muted: #a1a1aa;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 Calibri, "Segoe UI", Arial, sans-serif;
+  max-width: 920px;
+  margin: 16px auto;
+  padding: 0 12px;
+}
+.app-shell { display: flex; gap: 14px; align-items: flex-start; }
+.box, .side-nav {
+  background: var(--hud);
+  color: var(--hud-text);
+  border-radius: 6px;
+  border-top: 1px solid var(--hi);
+  border-left: 1px solid var(--hi);
+  border-right: 1px solid var(--lo);
+  border-bottom: 1px solid var(--lo);
+}
+.side-nav {
+  width: 54px; flex-shrink: 0; padding: 6px 4px;
+  display: flex; flex-direction: column; gap: 6px;
+  position: sticky; top: 16px; transition: width 0.15s;
+}
+.side-nav.open { width: 134px; }
+.side-nav a, .side-nav button {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 5px;
+  color: var(--hud-text); text-decoration: none; font-size: 12px;
+  border: 1px solid transparent; background: transparent; cursor: pointer;
+  overflow: hidden; white-space: nowrap;
+}
+.side-nav a:hover, .side-nav a.active {
+  background: var(--inset); border-color: var(--green); color: var(--orange);
+}
+.side-nav small { display: none; color: var(--muted); }
+.side-nav.open small { display: inline; }
+.main-wrap { flex: 1; min-width: 0; }
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 2px solid var(--green); padding-bottom: 8px; margin-bottom: 12px;
+}
+h1 { font-size: 17px; color: var(--green); margin: 0; }
+.grid { display: flex; gap: 16px; flex-wrap: wrap; }
+.panel { flex: 1; min-width: 300px; }
+.side { flex: 0 0 208px; width: 208px; }
+input[type="text"], textarea {
+  width: 100%; background: var(--inset); color: #fff;
+  border-top: 1px solid var(--lo); border-left: 1px solid var(--lo);
+  border-right: 1px solid var(--hi); border-bottom: 1px solid var(--hi);
+  border-radius: 5px; padding: 7px; font: 13px ui-monospace, Consolas, monospace;
+}
+input[type="text"]:focus, textarea:focus { outline: none; border-color: var(--orange); }
+.box { padding: 8px 10px; margin-top: 8px; word-break: break-all; }
+.matrix-prop { width: 208px; padding: 5px 7px; margin-top: 6px; font-size: 11px; line-height: 1.35; }
+.lbl {
+  color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em;
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px;
+}
+.panel > .lbl { color: #52525b; font-weight: 600; }
+.mono { font-family: ui-monospace, Consolas, monospace; }
+.small { font-size: 11px; }
+.highlight { color: var(--orange); font-weight: 600; }
+canvas {
+  border-top: 1px solid var(--hi); border-left: 1px solid var(--hi);
+  border-right: 1px solid var(--lo); border-bottom: 1px solid var(--lo);
+  border-radius: 5px; display: block; cursor: crosshair; background: var(--inset);
+}
+.btn-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+button {
+  background: #272a2e; color: var(--hud-text);
+  border-top: 1px solid var(--hi); border-left: 1px solid var(--hi);
+  border-right: 1px solid var(--lo); border-bottom: 1px solid var(--lo);
+  border-radius: 5px; padding: 4px 10px; font: 12.5px Calibri, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+button:hover { background: var(--green); border-color: var(--orange); color: #fff; font-weight: 600; }
+button.mini { padding: 2px 7px; font-size: 11px; }
+input[type="range"] { width: 100%; accent-color: var(--orange); margin: 2px 0; }
+.reg-grid { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 6px; margin-top: 6px; }
+.reg-cell {
+  display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+  background: var(--inset); border: 1px solid #2e3238; border-radius: 5px; padding: 4px 6px;
+}
+.reg-cell.under { grid-column: 3; }
+.lane {
+  background: var(--hud); border-top: 1px solid var(--hi); border-left: 1px solid var(--hi);
+  border-right: 1px solid var(--lo); border-bottom: 1px solid var(--lo);
+  border-radius: 4px; padding: 2px 5px; cursor: pointer; font: 10.5px ui-monospace, monospace;
+}
+.lane:hover { border-color: var(--green); }
+.lane b { color: var(--orange); }
+.sep { color: var(--green); font-weight: bold; font-size: 11px; }
