@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRC-42 · Base42 Round-Trip Decoder v2.0</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <nav class="side-nav" id="sideNav"></nav>
+  <div class="main-wrap">
+    <header>
+      <h1>CRC-42 · Base42 Media &amp; Data Decoder</h1>
+      <span>v2.0 · Decode42</span>
+    </header>
+
+    <section class="box">
+      <div class="lbl">
+        <span>Paste Base42 URI (data:image/...;b42,... or data:audio/...;b42,...)</span>
+        <span id="decStatus">Waiting for URI</span>
+      </div>
+      <textarea id="uriInp" style="height:88px; font-size:11px;" placeholder="Paste any data:...;b42,... URI here to reconstruct the image, audio, or text..."></textarea>
+      <div class="btn-row">
+        <button id="decodeBtn">Decode URI</button>
+        <button id="sampleBtn">Load Sample B42</button>
+        <button id="dlOutBtn">Download Decoded File</button>
+      </div>
+    </section>
+
+    <section class="box">
+      <div class="lbl"><span>Decoded Metadata &amp; Integrity Check</span><span id="byteLen">0B</span></div>
+      <div id="metaOut" class="mono small highlight">MIME: — · CRC-42: —</div>
+    </section>
+
+    <section class="box" id="previewBox" style="display:none;">
+      <div class="lbl"><span>Reconstructed Media / Payload Preview</span><span id="previewType">—</span></div>
+      <img id="imgOut" style="max-width:100%; max-height:240px; border-radius:5px; display:none; margin-top:6px;">
+      <audio id="audOut" controls style="width:100%; display:none; margin-top:6px;"></audio>
+      <pre id="txtOut" class="mono small" style="display:none; margin:6px 0 0; white-space:pre-wrap;"></pre>
+    </section>
+  </div>
+</div>
+
+<script src="nav.js"></script>
+<script src="core.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const { strip0, crc42, encodeBase42, decodeBase42 } = window.Lib42;
+
+let lastDecoded = null;
+
+function wrapRawPcmToWav(pcmBytes, sampleRate = 8000) {
+  const len = pcmBytes.length, wav = new Uint8Array(44 + len), v = new DataView(wav.buffer);
+  const wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  wStr(0, "RIFF"); v.setUint32(4, 36 + len, true); v.setUint32(8, 0x20746d66, false);
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate, true);
+  v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  wStr(36, "data"); v.setUint32(40, len, true);
+  wav.set(pcmBytes, 44);
+  return wav;
+}
+
+function runDecode() {
+  const res = decodeBase42($("uriInp").value);
+  if (!res) {
+    $("decStatus").textContent = "Invalid B42 Header";
+    $("metaOut").textContent = "Expected format: data:<mime>;b42,<tag>,L<bytes>,<payload>";
+    $("previewBox").style.display = "none";
+    lastDecoded = null;
+    return;
+  }
+
+  let outBytes = res.bytes, outMime = res.mime;
+  if (outMime === "audio/pcm-vbr") {
+    outBytes = wrapRawPcmToWav(res.bytes, 8000);
+    outMime = "audio/wav";
+  }
+
+  const sig = crc42(res.bytes);
+  const url = URL.createObjectURL(new Blob(Array.of(outBytes), { type: outMime }));
+  lastDecoded = { url, mime: outMime, bytes: outBytes };
+
+  $("decStatus").textContent = "Decoded OK";
+  $("byteLen").textContent = `${res.bytes.length}B`;
+  $("metaOut").textContent = `MIME: ${res.mime} · CRC-42: ${strip0(sig.toString(16).toUpperCase())} (${sig.toString(10)})`;
+
+  $("previewBox").style.display = "block";
+  $("imgOut").style.display = "none";
+  $("audOut").style.display = "none";
+  $("txtOut").style.display = "none";
+
+  if (outMime.startsWith("image/")) {
+    $("previewType").textContent = "Image Stream";
+    $("imgOut").src = url;
+    $("imgOut").style.display = "block";
+  } else if (outMime.startsWith("audio/")) {
+    $("previewType").textContent = "Audio Stream";
+    $("audOut").src = url;
+    $("audOut").style.display = "block";
+  } else {
+    $("previewType").textContent = "Text / Binary Stream";
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(res.bytes);
+    const hex = Array.from(res.bytes.subarray(0, 64)).map(b => b.toString(16).padStart(2, "0").toUpperCase()).join(" ");
+    $("txtOut").textContent = `${text}\n\n[HEX HEAD]: ${hex}`;
+    $("txtOut").style.display = "block";
+  }
+}
+
+$("decodeBtn").onclick = runDecode;
+$("uriInp").oninput = runDecode;
+$("sampleBtn").onclick = () => {
+  const sampleBytes = new TextEncoder().encode("Zeushan Leashan & Raiden · Base42 Round-Trip Verified!");
+  $("uriInp").value = encodeBase42(sampleBytes, "text/plain", "ITCA-TEST");
+  runDecode();
+};
+$("dlOutBtn").onclick = () => {
+  if (!lastDecoded) return;
+  const ext = lastDecoded.mime.split("/").at(1)?.replace(/[^a-z0-9]/gi, "") || "bin";
+  Object.assign(document.createElement("a"), { download: `decoded_b42.${ext}`, href: lastDecoded.url }).click();
+};
+</script>
+</body>
+</html>
