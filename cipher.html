@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRC-42 · ITCA &amp; Cipher Studio v2.0</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app-shell">
+  <nav class="side-nav" id="sideNav"></nav>
+  <div class="main-wrap">
+    <header>
+      <h1>CRC-42 · ITCA (IT-EN) &amp; Cipher Pipeline</h1>
+      <span>v2.0 · Cipher42</span>
+    </header>
+
+    <section class="box">
+      <div class="lbl"><span>Source Text (ITCA Lexical Input)</span><span id="lenStat">0B → 0B</span></div>
+      <textarea id="srcTxt" style="height:64px;">it's as simple as this - this is a sample text from root:wheel and comfort configuration!</textarea>
+      <div class="btn-row">
+        <button id="andBtn">And Token: &amp;</button>
+        <button id="stageBtn">Stage: ITCA Only</button>
+        <input type="text" id="keyInp" value="CRC42-ITCA" style="max-width:180px;" placeholder="AES-GCM Key">
+      </div>
+    </section>
+
+    <section class="box">
+      <div class="lbl"><span>ITCA (IT-EN) Machine Shorthand Output</span><span>a / s · frm · f · root:wheel</span></div>
+      <div id="itcaOut" class="mono highlight"></div>
+    </section>
+
+    <section class="box">
+      <div class="lbl"><span>Sealed CRC-42 Signature (Hex11 : Dec)</span><span id="stageTag">ITCA</span></div>
+      <div id="crcOut" class="mono"></div>
+    </section>
+
+    <section class="box">
+      <div class="lbl"><span>Base42 Sealed Stream Output</span><span id="b42Len">0 chars</span></div>
+      <textarea id="b42Out" readonly style="height:88px; color:#84cc16; font-size:11px;"></textarea>
+    </section>
+  </div>
+</div>
+
+<script src="nav.js"></script>
+<script src="core.js"></script>
+<script src="cipher.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const { strip0, crc42, encodeBase42 } = window.Lib42;
+const { encodeITCA, gostStep, nistHash, aesGcmSeal } = window.Cipher42;
+
+let AND_TOK = "&", STAGE = 0;
+const STAGES = "ITCA Only|ITCA + GOST|ITCA + NIST SHA256|ITCA + AES-256-GCM".split("|");
+
+async function runCipher() {
+  const raw = $("srcTxt").value;
+  const itca = encodeITCA(raw, AND_TOK);
+  $("itcaOut").textContent = itca;
+
+  let bytes = new TextEncoder().encode(itca);
+  if (STAGE === 1) bytes = gostStep(bytes);
+  else if (STAGE === 2) bytes = await nistHash(bytes);
+  else if (STAGE === 3) bytes = await aesGcmSeal(bytes, $("keyInp").value || "CRC42-ITCA");
+
+  const sig = crc42(bytes);
+  const tag = STAGES.at(STAGE).replace(/\s+/g, "");
+  const uri = encodeBase42(bytes, "text/plain", tag);
+
+  $("lenStat").textContent = `${raw.length}B → ${itca.length}B (${bytes.length}B sealed)`;
+  $("stageTag").textContent = STAGES.at(STAGE);
+  $("crcOut").textContent = `${strip0(sig.toString(16).toUpperCase())} (${sig.toString(10)})`;
+  $("b42Out").value = uri;
+  $("b42Len").textContent = `${uri.length} chars`;
+}
+
+$("srcTxt").oninput = runCipher;
+$("keyInp").oninput = runCipher;
+$("andBtn").onclick = e => { AND_TOK = AND_TOK === "&" ? "n" : "&"; e.target.textContent = `And Token: ${AND_TOK}`; runCipher(); };
+$("stageBtn").onclick = e => { STAGE = (STAGE + 1) % 4; e.target.textContent = `Stage: ${STAGES.at(STAGE)}`; runCipher(); };
+
+runCipher();
+</script>
+</body>
+</html>
