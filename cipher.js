@@ -47,7 +47,7 @@ function gostStep(bytes, key32 = 0x5A291331) {
   }
   return out;
 }
-
+// 3. NIST Native WebCrypto SHA-256 Digest & AES-256-GCM Authenticated Seal
 async function nistHash(bytes) {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 }
