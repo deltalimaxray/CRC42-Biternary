@@ -52,6 +52,12 @@
         <button id="dlPng">PNG</button>
         <button id="dlTxt">TXT</button>
       </div>
+    </section>
+
+    <section class="panel side">
+      <div class="lbl">26×26 Tuned Crosshair Matrix</div>
+      <canvas id="cv" width="208" height="208"></canvas>
+      <div id="cellInfo" class="lbl">Tune 0/41 · (0,0)</div>
 
       <div class="box">
         <div class="lbl">STAMP (Pure CRC-42 · Laced Hex11 : Dec12 : Fold1)</div>
@@ -62,12 +68,16 @@
         <div class="lbl">ANCHR · 26-Trit · Octal · Binary-as-Ternary (LSB/MSB)</div>
         <div id="anchrOut" class="mono"></div>
       </div>
-    </section>
+      
+      <div class="box matrix-prop">
+        <div class="lbl">STAMP (Hex11 : Dec12 : Fold1)</div>
+        <div id="stampOut" class="mono"></div>
+      </div>
 
-    <section class="panel side">
-      <div class="lbl">26×26 Tuned Crosshair Matrix</div>
-      <canvas id="cv" width="208" height="208"></canvas>
-      <div id="cellInfo" class="lbl">Tune 0/41 · (0,0)</div>
+      <div class="box matrix-prop">
+        <div class="lbl">ANCHR · 26-Trit · Octal · Bin→Tern</div>
+        <div id="anchrOut" class="mono"></div>
+      </div>
     </section>
   </main>
   </div>
